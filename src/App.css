@@ -269,3 +269,28 @@ glass:hover {
   transform: scale(1.02);
   transition: 0.3s;
 }
+
+/* subtitle */
+.edu-sub {
+  font-size: 13px;
+  margin-bottom: 8px;
+  opacity: 0.9;
+}
+
+/* bullet list */
+.edu-card ul {
+  padding-left: 18px;
+  margin: 8px 0;
+}
+
+.edu-card ul li {
+  font-size: 12px;
+  margin-bottom: 4px;
+  opacity: 0.85;
+}
+
+/* spacing */
+.edu-card span {
+  display: block;
+  margin-top: 8px;
+}

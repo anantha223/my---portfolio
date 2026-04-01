@@ -8,28 +8,68 @@ import { FaLinkedin, FaGithub, FaWhatsapp } from "react-icons/fa";
 import { HiDocumentDownload, HiMail } from "react-icons/hi";
 import { FaPython, FaDatabase, FaRobot } from "react-icons/fa";
 import { SiPandas, SiScikitlearn, SiTensorflow } from "react-icons/si";
+import { FaGraduationCap, FaUniversity } from "react-icons/fa";
+import { FaUser, FaLink } from "react-icons/fa";
+import { FaHome } from "react-icons/fa";
 
 /* 🌍 PLANET */
 function Planet({ position, texturePath, label, onClick }) {
   const meshRef = useRef();
+  const textRef = useRef(); // ✅ NEW
+  const [pressed, setPressed] = useState(false);
   const texture = useLoader(THREE.TextureLoader, texturePath);
+  const { camera } = useThree(); // ✅ NEW
 
-  useFrame(() => {
+  useFrame(({ clock }) => {
     if (meshRef.current) {
       meshRef.current.rotation.y += 0.01;
+
+      // 🔥 OPTIONAL FLOAT EFFECT
+      meshRef.current.position.y =
+        Math.sin(clock.elapsedTime * 1.5) * 0.2;
+    }
+
+    // 🔥 TEXT ALWAYS FACE CAMERA
+    if (textRef.current) {
+      textRef.current.lookAt(camera.position);
+
+      const distance = camera.position.distanceTo(
+      textRef.current.getWorldPosition(new THREE.Vector3())
+    );
+     const scale = distance * 0.12; // adjust this value
+    textRef.current.scale.set(scale, scale, scale);
+  
     }
   });
 
   return (
     <group position={position}>
-      <mesh ref={meshRef} onClick={onClick}>
-        <sphereGeometry args={[1, 64, 64]} />
+    <mesh
+  ref={meshRef}
+  scale={pressed ? 0.9 : 1}
+  onPointerDown={(e) => {
+    e.stopPropagation();
+    setPressed(true);
+    onClick();
+  }}
+  onPointerUp={() => setPressed(false)}
+>  
+
+        <sphereGeometry args={[1.2, 64, 64]} />
         <meshStandardMaterial map={texture} />
       </mesh>
 
-      <Text position={[0, 1.6, 0]} fontSize={0.4} color="white">
-        {label}
-      </Text>
+      {/* ✅ FIXED TEXT */}
+      <Text
+  ref={textRef}
+  position={[0, 1.6, 0]}
+  fontSize={0.4}
+  color="#ffffff"
+  outlineWidth={0.01}          // ✨ glow thickness
+  outlineColor="#38bdf8"       // 🔵 glow color
+>
+  {label}
+</Text>
     </group>
   );
 }
@@ -37,20 +77,32 @@ function Planet({ position, texturePath, label, onClick }) {
 /* 🎥 CAMERA (CINEMATIC) */
 function CameraController({ target }) {
   const { camera } = useThree();
+  const progress = useRef(0);
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
 
     if (target) {
-      const targetPos = new THREE.Vector3(
-        target[0],
-        target[1] + 2,
-        target[2] + 4
-      );
+      // 🎬 Smooth progress (ease-in)
+      progress.current = Math.min(progress.current + 0.02, 1);
 
-      camera.position.lerp(targetPos, 0.05);
+      // 🔥 Apple-style easing
+      const ease = 1 - Math.pow(1 - progress.current, 3);
+
+      const radius = 4 - ease * 2 + Math.sin(t * 2) * 0.1;; // zoom in
+      const angle = t * 0.4;
+
+      const x = target[0] + Math.sin(angle) * radius;
+      const z = target[2] + Math.cos(angle) * radius;
+      const y = target[1] + 2 - ease * 0.5;
+
+      camera.position.set(x, y, z);
       camera.lookAt(target[0], target[1], target[2]);
+
     } else {
+      // 🔄 Reset animation when leaving
+      progress.current = 0;
+
       camera.position.set(
         Math.sin(t * 0.2) * 7,
         2,
@@ -63,7 +115,6 @@ function CameraController({ target }) {
 
   return null;
 }
-
 /* 🚀 MAIN */
 export default function App() {
   const [target, setTarget] = useState(null);
@@ -122,7 +173,12 @@ const projectCard = {
 
   border: "1px solid rgba(255,255,255,0.2)",
   boxShadow: "0 8px 25px rgba(0,0,0,0.4)",
+  transition: "0.3s",
+  cursor: "pointer",
+  margin: "12px 0",
+    
 };
+
 
 const projectImage = {
   width: "80px",
@@ -131,20 +187,27 @@ const projectImage = {
   objectFit: "cover",
 };
 
-const hoverIn = (e, color) => {
-  e.currentTarget.style.transform = "scale(1.1)";
-  e.currentTarget.style.boxShadow = `0 0 25px ${color}`;
+const hoverIn = (e, color = "#a78bfa") => {
+  e.currentTarget.style.transform = "scale(1.04)";
+  e.currentTarget.style.boxShadow = `0 10px 40px ${color}`;
+  e.currentTarget.style.transition = "all 0.3s ease";
+  
+  
 };
 
 const hoverOut = (e) => {
   e.currentTarget.style.transform = "scale(1)";
   e.currentTarget.style.boxShadow = "0 8px 25px rgba(0,0,0,0.4)";
+  
 };
 
   /* 🚀 STATES */
   const [showWelcome, setShowWelcome] = useState(true);
   const [typedText, setTypedText] = useState("");
   const [showGoodbye, setShowGoodbye] = useState(false);
+  const [showEduDetails, setShowEduDetails] = useState(false);
+  const [openCertificate, setOpenCertificate] = useState(null);
+  const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
 
   /* ⏳ WELCOME + TYPING */
@@ -226,6 +289,35 @@ useEffect(() => {
         transition: "all 0.8s ease-in-out",
       }}
     >
+      <div
+  onClick={() => {
+    setActive(null);
+    setTarget(null);
+  }}
+  style={{
+    position: "fixed",   // 🔥 IMPORTANT
+    top: "20px",
+    right: "20px",
+    width: "45px",
+    height: "45px",
+    borderRadius: "50%",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+
+    background: "rgba(255,255,255,0.1)",
+    backdropFilter: "blur(10px)",
+    border: "1px solid rgba(255,255,255,0.2)",
+
+    cursor: "pointer",
+    zIndex: 9999,  // 🔥 always on top
+    transition: "0.3s",
+  }}
+  onMouseEnter={(e) => hoverIn(e, "#38bdf8")}
+  onMouseLeave={hoverOut}
+>
+  <FaHome size={20} color="#38bdf8" />
+</div>
       {/* 🚀 WELCOME SCREEN */}
       {showWelcome && (
         <div
@@ -255,6 +347,8 @@ useEffect(() => {
         <h2>Anantha Reddy Gorla</h2>
         <p>Junior Data Scientist</p>
       </div>
+
+
 
       {/* 🌌 3D */}
       <Canvas camera={{ position: [0, 2, 7] }}>
@@ -293,7 +387,11 @@ useEffect(() => {
         />
 
         <CameraController target={target} />
-        <OrbitControls enableZoom={false} />
+        <OrbitControls
+  enableZoom={false}
+  enablePan={false}
+  rotateSpeed={0.5}
+/>
       </Canvas>
 
       {/* 📦 UI PANEL */}
@@ -315,81 +413,229 @@ useEffect(() => {
             overflowY: "auto",
           }}
         >
-          <button onClick={() => setActive(null)}>✕</button>
+          <div
+  onClick={() => {
+    setActive(null);
+    setTarget(null); // 🔥 important (camera reset)
+  }}
+  style={{
+    position: "absolute",
+    top: "10px",
+    right: "10px",
+    width: "40px",
+    height: "40px",
+    borderRadius: "50%",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
 
+    background: "rgba(255,255,255,0.1)",
+    backdropFilter: "blur(10px)",
+    border: "1px solid rgba(255,255,255,0.2)",
+
+    cursor: "pointer",
+    transition: "0.3s",
+  }}
+  onMouseEnter={(e) => hoverIn(e, "#38bdf8")}
+  onMouseLeave={hoverOut}
+>
+  <FaHome size={18} color="#38bdf8" />
+</div>
+
+        
           {/* ABOUT */}
           {active === "About" && (
-            <>
-              <h2>About Me</h2>
-              <p>
-                Aspiring Data Scientist with strong foundations in data analysis,
-                machine learning, and deep learning. Experienced in building
-                end-to-end ML solutions.
-              </p>
+  <div style={{ display: "flex", flexDirection: "column", gap: "15px" }}>
+    
 
-              <p style={{ marginTop: "10px", color: "#38bdf8" }}>
-                Connect
-              </p>
+    {/* 🔁 IF EDUCATION CLICKED → SHOW DETAILS ONLY */}
+    {showEduDetails ? (
+      <>
+        {/* 🔙 BACK BUTTON */}
+        <button
+          onClick={() => setShowEduDetails(false)}
+          style={{
+            alignSelf: "flex-start",
+            padding: "6px 12px",
+            borderRadius: "10px",
+            border: "none",
+            cursor: "pointer"
+          }}
+        >
+          ← Back
+        </button>
 
-              <div style={{ marginTop: "15px", display: "flex", gap: "15px" }}>
+        {/* 🎓 EDUCATION DETAILS */}
+        <div style={{ display: "flex", flexDirection: "column", gap: "15px" }}>
+                    {/* BTECH */}
+                    <div style={projectCard} onMouseEnter={(e) => hoverIn(e, "#38bdf8")} onMouseLeave={hoverOut}>
+                      <FaUniversity size={24} color="#38bdf8" />
+                      <div>
+                        <h3>B.Tech</h3>
+                        <p>Electrical and Electronics Engineering </p>
+                        <p>Vignan's Lara Institute of Technology and Science </p>
+                        <span>CGPA: 7.67</span>
+                        <div style={{ marginTop: "8px" }}>
+                          <button
+  onClick={() => {
+    if (isMobile) {
+      window.open("/BTech-All-Sem.pdf", "_blank");
+    } else {
+      setOpenCertificate("BTech-All-Sem");
+    }
+  }}
+>
+  View Certificate
+</button>
+                          
 
-  {/* Resume */}
-  <a
-    href="/Data Science - Resume - Anantha Reddy.pdf"
-    download
-    style={glassIcon}
-    onMouseEnter={(e) => hoverIn(e, "#38bdf8")}
-    onMouseLeave={hoverOut}
-  >
-    <HiDocumentDownload size={22} color="#38bdf8" />
-  </a>
+                        </div>
+                      </div>
+                    </div>
 
-  {/* LinkedIn */}
-  <a
-    href="https://www.linkedin.com/in/anantha23/"
-    target="_blank"
-    style={glassIcon}
-    onMouseEnter={(e) => hoverIn(e, "#0A66C2")}
-    onMouseLeave={hoverOut}
-  >
-    <FaLinkedin size={22} color="#0A66C2" />
-  </a>
+                    {/* INTER */}
+                    <div style={projectCard} onMouseEnter={(e) => hoverIn(e, "#a78bfa")} onMouseLeave={hoverOut}>
+                      
+                      <FaGraduationCap size={24} color="#a78bfa" />
+                      <div>
+                        <h3>Board of Intermediate Education, Andhra Pradesh</h3>
+                        <p>MPC</p>
+                        <p>Sri Chaiatanya Junior College Pernamitta</p>
+                        <span>CGPA:8.76%</span>
+                        <div style={{ marginTop: "8px" }}>
+                          <button
+  onClick={() => {
+    if (isMobile) {
+      window.open("/12th.pdf", "_blank");
+    } else {
+      setOpenCertificate("12th");
+    }
+  }}
+>
+  View Certificate
+</button>
+                        </div>
+                      </div>
+                    </div>
 
-  {/* GitHub */}
-  <a
-    href="https://github.com/anantha223"
-    target="_blank"
-    style={glassIcon}
-    onMouseEnter={(e) => hoverIn(e, "#ffffff")}
-    onMouseLeave={hoverOut}
-  >
-    <FaGithub size={22} color="#ffffff" />
-  </a>
+                    {/* 10TH */}
+                    <div style={projectCard} onMouseEnter={(e) => hoverIn(e, "#22c55e")} onMouseLeave={hoverOut}>
+                      <FaGraduationCap size={24} color="#22c55e" />
+                      <div>
+                        <h3>Board of Secondary Education, Andhra Pradesh</h3>
+                        <p>ZPH School Bandlamudi</p>
+                        <span>CGPA: 9.0</span>
+                        <div style={{ marginTop: "8px" }}>
+                          <button
+  onClick={() => {
+    if (isMobile) {
+      window.open("/10th.pdf", "_blank");
+    } else {
+      setOpenCertificate("10th");
+    }
+  }}
+>
+  View Certificate
+</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+        {/* 🔹 ABOUT BOX */}
+        <div
+  style={projectCard}
+  onMouseEnter={(e) => hoverIn(e, "#38bdf8")}
+  onMouseLeave={hoverOut}
+>
+  <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+    
+    {/* 👤 ICON */}
+    <FaUser size={26} color="#38bdf8" />
 
-  {/* WhatsApp */}
-  <a
-    href="https://wa.me/916309576840"
-    target="_blank"
-    style={glassIcon}
-    onMouseEnter={(e) => hoverIn(e, "#25D366")}
-    onMouseLeave={hoverOut}
-  >
-    <FaWhatsapp size={22} color="#25D366" />
-  </a>
+    <div>
+      <h2>About Me</h2>
+      <p>
+        Aspiring Data Scientist with strong foundations in data analysis,
+        machine learning, and deep learning. Experienced in building end-to-end ML solutions.
+      </p>
+    </div>
 
-  {/* Email */}
-  <a
-    href="mailto:ananthareddy725@gmail.com"
-    style={glassIcon}
-    onMouseEnter={(e) => hoverIn(e, "#EA4335")}
-    onMouseLeave={hoverOut}
-  >
-    <HiMail size={24} color="#EA4335" />
-  </a>
-
+  </div>
 </div>
-            </>
-          )}
+
+        {/* 🔹 EDUCATION BUTTON BOX */}
+        <div
+  style={projectCard}
+  onClick={() => setShowEduDetails(true)}
+  onMouseEnter={(e) => hoverIn(e, "#a78bfa")}
+  onMouseLeave={hoverOut}
+>
+  <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+    
+    {/* 🎓 ICON */}
+    <FaGraduationCap size={26} color="#a78bfa" />
+
+    <div>
+      <h2>Education</h2>
+      <p>Click to view details</p>
+    </div>
+
+  </div>
+</div>
+
+        {/* 🔹 CONNECT BOX */}
+        <div style={projectCard}
+          onMouseEnter={(e) => hoverIn(e, "#22c55e")}
+          onMouseLeave={hoverOut}
+        >
+          <div style={{ display: "flex", gap: "12px" }}>
+            {/* 🔗 ICON */}
+          <FaLink size={26} color="#22c55e" />
+          </div>
+
+          <div>
+            <h2>Connect</h2>
+
+            <div style={{ display: "flex", gap: "15px", marginTop: "10px" }}>
+              <a href="/Data Science - Resume - Anantha Reddy.pdf" download style={glassIcon}
+              onMouseEnter={(e) => hoverIn(e, "#38bdf8")}
+              onMouseLeave={hoverOut}>
+                <HiDocumentDownload size={22} color="#38bdf8" />
+              </a>
+
+              <a href="https://www.linkedin.com/in/anantha23/" target="_blank" style={glassIcon}
+              onMouseEnter={(e) => hoverIn(e, "#0A66C2")}
+              onMouseLeave={hoverOut}>
+                <FaLinkedin size={22} color="#0A66C2" />
+              </a>
+
+              <a href="https://github.com/anantha223" target="_blank" style={glassIcon}
+              onMouseEnter={(e) => hoverIn(e, "#ffffff")}
+              onMouseLeave={hoverOut}>
+                <FaGithub size={22} color="#ffffff" />
+              </a>
+
+              <a href="https://wa.me/916309576840" target="_blank" style={glassIcon}
+              onMouseEnter={(e) => hoverIn(e, "#25D366")}
+              onMouseLeave={hoverOut}>
+                <FaWhatsapp size={22} color="#25D366" />
+              </a>
+
+              <a href="mailto:ananthareddy725@gmail.com" style={glassIcon}
+              onMouseEnter={(e) => hoverIn(e, "#EA4335")}
+              onMouseLeave={hoverOut}>
+                <HiMail size={24} color="#EA4335" />
+              </a>
+            </div>
+          </div>
+        </div>
+      </>
+    )}
+  </div>
+)}
 
           {/* PROJECTS */}
           {active === "Projects" && (
@@ -399,7 +645,9 @@ useEffect(() => {
     <div style={{ display: "flex", flexDirection: "column", gap: "20px", marginTop: "10px" }}>
 
       {/* 🔹 PROJECT 1 */}
-      <div style={projectCard}>
+      <div style={projectCard}
+      onMouseEnter={(e) => hoverIn(e, "rgb(120, 120, 194)")}
+      onMouseLeave={hoverOut}>
         <img src="/Project1.png" alt="Project 1" style={projectImage} />
         <div>
           <b>Stock-Price-Forecasting-using-ARIMA-SARIMA</b>
@@ -425,7 +673,9 @@ useEffect(() => {
       </div>
 
       {/* 🔹 PROJECT 2 */}
-      <div style={projectCard}>
+      <div style={projectCard}
+      onMouseEnter={(e) => hoverIn(e, "#7fc47f")}
+      onMouseLeave={hoverOut}>
         <img src="https://images.unsplash.com/photo-1551288049-bebda4e38f71" alt="Customer Segmentation" style={projectImage} />
         <div>
           <b>Customer-Segmentation-using-K-Means</b>
@@ -451,7 +701,9 @@ useEffect(() => {
       </div>
 
       {/* 🔹 PROJECT 3 */}
-      <div style={projectCard}>
+      <div style={projectCard}
+      onMouseEnter={(e) => hoverIn(e, "#bc63b0")}
+      onMouseLeave={hoverOut}>
         <img src="/Project3.png" alt="Project 1" style={projectImage} />
       
 
@@ -547,6 +799,81 @@ useEffect(() => {
         </div>
       )}
 
+      
+      {/* 🎓 CERTIFICATE FULL SCREEN OVERLAY */}
+{openCertificate && (
+  <div
+    style={{
+      position: "fixed",
+      top: 0,
+      left: 0,
+      width: "100vw",
+      height: "100vh",
+
+      // 🌫️ GLASS BACKGROUND
+      background: "rgba(0,0,0,0.6)",
+      backdropFilter: "blur(12px)",
+      WebkitBackdropFilter: "blur(12px)",
+
+      display: "flex",
+      justifyContent: "center",
+      alignItems: "center",
+      flexDirection: "column",
+
+      zIndex: 9999,
+    }}
+  >
+    {/* 🔙 BACK BUTTON */}
+    <button
+      onClick={() => setOpenCertificate(null)}
+      style={{
+        position: "absolute",
+        top: "20px",
+        left: "20px",
+        padding: "8px 16px",
+        borderRadius: "10px",
+        border: "none",
+        cursor: "pointer",
+        fontWeight: "bold",
+
+        background: "rgba(255,255,255,0.2)",
+        color: "white",
+        backdropFilter: "blur(8px)",
+      }}
+    >
+      ← Back
+    </button>
+
+    {/* 📄 PDF VIEW */}
+    <embed
+  src={`/${openCertificate}.pdf`}
+  type="application/pdf"
+  style={{
+    width: "95%",
+    height: "80%",
+    borderRadius: "15px",
+    boxShadow: "0 10px 40px rgba(0,0,0,0.6)",
+  }}
+/>
+<a
+  href={`/${openCertificate}.pdf`}
+  target="_blank"
+  style={{
+    marginTop: "10px",
+    padding: "8px 16px",
+    background: "white",
+    color: "black",
+    borderRadius: "8px",
+    textDecoration: "none",
+    fontWeight: "bold"
+  }}
+>
+  Open Full Screen 📄
+</a>
+    
+  </div>
+)}
+
       {/* 👋 GOODBYE FIX */}
       {showGoodbye && (
   <div
@@ -563,8 +890,7 @@ useEffect(() => {
       zIndex: 9999,
     }}
   >
-    🙏 Thank you for visiting my portfolio. <br />
-    Looking forward to opportunities to contribute. 🚀
+    🙏 Thank you for visiting my portfolio 🚀. <br />
   </div>
 )}
     </div>
