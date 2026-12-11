@@ -474,7 +474,7 @@ useEffect(() => {
                         <h3>B.Tech</h3>
                         <p>Electrical and Electronics Engineering </p>
                         <p>Vignan's Lara Institute of Technology and Science </p>
-                        <span>CGPA: 7.67</span>
+                        <span>CGPA: 7.58</span>
                         <div style={{ marginTop: "8px" }}>
                           <button
   onClick={() => {
